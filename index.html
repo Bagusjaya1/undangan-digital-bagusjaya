@@ -882,5 +882,78 @@
       }[s]));
     }
   </script>
+  <script>
+  (() => {
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXPtz8I2PlzVR90V9LQshM6bIzHOnRTbwypKDTbsYwTIO-9CciWGgcdWC1e26wEWsvxQ/exec';
+
+    // 1. Ganti ID di bawah sesuai form RSVP asli Anda
+    const ID_FORM = 'rsvpForm';
+    const ID_NAMA = 'namaTamu';
+    const ID_KEHADIRAN = 'kehadiran';
+    const ID_JUMLAH = 'jumlahTamu';
+    const ID_UCAPAN = 'ucapanTamu';
+
+    const formEl = document.getElementById(AKfycbzXPtz8I2PlzVR90V9LQshM6bIzHOnRTbwypKDTbsYwTIO-9CciWGgcdWC1e26wEWsvxQ);
+    if (!formEl) return;
+
+    const btnEl = formEl.querySelector('button[type="submit"], button');
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const namaVal = document.getElementById(ID_NAMA)?.value.trim() || '';
+      const hadirVal = document.getElementById(ID_KEHADIRAN)?.value || 'Hadir';
+      const jumlahVal = Number(document.getElementById(ID_JUMLAH)?.value || 1);
+      const ucapanVal = document.getElementById(ID_UCAPAN)?.value.trim() || '';
+
+      if (!namaVal) {
+        alert('Nama tamu wajib diisi.');
+        return;
+      }
+
+      // 2. Ambil nama tema aktif bila tersedia di halaman
+      const temaAktif =
+        window.currentThemeName ||
+        document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+        document.body.dataset.theme ||
+        'Default';
+
+      const payload = {
+        nama: namaVal,
+        kehadiran: hadirVal,
+        jumlah: Number.isFinite(jumlahVal) && jumlahVal > 0 ? jumlahVal : 1,
+        ucapan: ucapanVal,
+        tema: temaAktif
+      };
+
+      const teksTombolAwal = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Mengirim...';
+      }
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+
+        alert('Terima kasih, RSVP Anda sudah terkirim.');
+        formEl.reset();
+      } catch (err) {
+        console.error('RSVP error:', err);
+        alert('Gagal mengirim RSVP. Silakan coba lagi.');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = teksTombolAwal || 'Kirim';
+        }
+      }
+    });
+  })();
+</script>
+</body>
 </body>
 </html>

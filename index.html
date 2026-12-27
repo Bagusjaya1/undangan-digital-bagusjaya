@@ -882,5 +882,41 @@
       }[s]));
     }
   </script>
+<script>
+  const SCRIPT_URL = 'TEMPEL_URL_WEB_APP_EXEC_DI_SINI';
+
+  const formEl = document.getElementById('rsvpForm'); // sesuaikan id form Anda
+  const btnEl = formEl?.querySelector('button[type="submit"]');
+
+  formEl?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const payload = {
+      nama: document.getElementById('namaTamu')?.value.trim() || '',
+      kehadiran: document.getElementById('kehadiran')?.value || 'Hadir',
+      jumlah: Number(document.getElementById('jumlahTamu')?.value || 1),
+      ucapan: document.getElementById('ucapanTamu')?.value.trim() || '',
+      tema: window.currentThemeName || document.body.dataset.theme || 'Default'
+    };
+
+    if (btnEl) btnEl.disabled = true;
+
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      alert('Terima kasih, RSVP Anda sudah terkirim.');
+      formEl.reset();
+    } catch (err) {
+      alert('Gagal mengirim RSVP. Coba lagi.');
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  });
+</script>
 </body>
 </html>

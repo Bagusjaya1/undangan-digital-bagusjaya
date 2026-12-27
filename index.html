@@ -977,7 +977,8 @@
     console.warn('Gagal memuat ucapan:', err);
   }
 }
-    (() => {
+    
+</(() => {
   const params = new URLSearchParams(window.location.search);
   const namaTamu = params.get('to');
   if (!namaTamu) return;
@@ -990,8 +991,7 @@
   if (target) {
     target.textContent = namaTamu.trim();
   }
-})();
-</script>
+})();>
 </body>
 
 </html>

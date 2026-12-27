@@ -951,7 +951,7 @@
           btnEl.disabled = false;
           btnEl.textContent = teksTombolAwal || 'Kirim';
         }
-      }
+        
     });
   })();
     async function muatUcapanRSVP(scriptUrl, targetId = 'daftarUcapan') {
@@ -989,6 +989,77 @@
     target.textContent = namaTamu.trim();
   }
 })();>
-</body>
+  <script>
+  window.GOOGLE_SHEETS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzXPtz8I2PlzVR90V9LQshM6bIzHOnRTbwypKDTbsYwTIO-9CciWGgcdWC1e26wEWsvxQ/exec';
 
+  (function attachRsvpBridge() {
+    const url = window.GOOGLE_SHEETS_EXEC_URL;
+    if (!url || url.includes('XXXXX')) return;
+
+    document.addEventListener('submit', async function (e) {
+      const form = e.target;
+      if (!form || !form.matches('form')) return;
+
+      const textBlob = (form.id + ' ' + form.className + ' ' + form.innerText).toLowerCase();
+      if (!textBlob.includes('rsvp') && !textBlob.includes('ucapan') && !textBlob.includes('hadir')) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const nama = (
+        form.querySelector('[name*="nama" i], [id*="nama" i], input[type="text"]')?.value || ''
+      ).trim();
+      const kehadiran = (
+        form.querySelector('[name*="hadir" i], [id*="hadir" i], select')?.value || 'Hadir'
+      ).trim();
+      const jumlah = Number(
+        form.querySelector('[name*="jumlah" i], [id*="jumlah" i], [name*="pax" i], input[type="number"]')?.value || 1
+      );
+      const ucapan = (
+        form.querySelector('[name*="ucapan" i], [id*="ucapan" i], textarea')?.value || ''
+      ).trim();
+
+      if (!nama) {
+        alert('Nama tamu wajib diisi.');
+        return;
+      }
+
+      const btn = form.querySelector('button[type="submit"], button');
+      const oldText = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+      }
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            nama,
+            kehadiran,
+            jumlah: jumlah > 0 ? jumlah : 1,
+            ucapan,
+            tema: document.body.dataset.theme || window.currentThemeName || 'Default'
+          })
+        });
+
+        alert('Terima kasih, RSVP dan ucapan Anda sudah terkirim.');
+        form.reset();
+      } catch (err) {
+        console.error(err);
+        alert('Gagal mengirim RSVP. Coba lagi.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = oldText || 'Kirim';
+        }
+      }
+    }, true);
+  })();
+</script>
+</body>
 </html>

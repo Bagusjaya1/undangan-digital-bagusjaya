@@ -1154,5 +1154,87 @@
     }
   })();
 </script>
+  <!-- Generator Link Klien - Bagus Jaya -->
+<section id="bagusjayaLinkGenerator" data-editor-only style="max-width:480px;margin:28px auto 96px;padding:18px;border:1px solid #d1d5db;border-radius:14px;background:#ffffff;color:#111827;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,0.06);">
+  <h3 style="margin:0 0 6px;font-size:16px;font-weight:700;">Generator Link Klien — Bagus Jaya</h3>
+  <p style="margin:0 0 12px;font-size:12px;color:#4b5563;">Isi tema, nama tamu/klien, dan nomor WA klien lalu kirim preview.</p>
+
+  <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Tema Undangan</label>
+  <input id="genTema" type="text" placeholder="Contoh: Floral Elegance" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;font-size:14px;">
+
+  <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Nama Tamu / Klien</label>
+  <input id="genTamu" type="text" placeholder="Contoh: Rina & Budi" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;font-size:14px;">
+
+  <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">No. WA Klien (awali 62)</label>
+  <input id="genWaKlien" type="text" placeholder="Contoh: 6281234567890" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px;font-size:14px;">
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button id="btnKirimWaKlien" type="button" style="flex:1;min-width:170px;padding:10px 14px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:600;cursor:pointer;">
+      Kirim ke WA Klien
+    </button>
+    <button id="btnSalinLinkKlien" type="button" style="padding:10px 14px;background:#e5e7eb;color:#111827;border:0;border-radius:8px;font-weight:600;cursor:pointer;">
+      Salin Link
+    </button>
+  </div>
+
+  <p id="hasilLinkKlien" style="word-break:break-all;font-size:12px;color:#0f766e;margin:12px 0 0;"></p>
+</section>
+
+<script>
+  (() => {
+    const BASE_URL = 'https://bagusjaya1.github.io/undangan-digital-bagusjaya/';
+    const KONTAK_BAGUS_JAYA = '6285141106324';
+
+    const params = new URLSearchParams(window.location.search);
+    const box = document.getElementById('bagusjayaLinkGenerator');
+    const temaInput = document.getElementById('genTema');
+    const tamuInput = document.getElementById('genTamu');
+    const waInput = document.getElementById('genWaKlien');
+    const hasilEl = document.getElementById('hasilLinkKlien');
+    const btnKirim = document.getElementById('btnKirimWaKlien');
+    const btnSalin = document.getElementById('btnSalinLinkKlien');
+
+    // Sembunyikan generator saat dibuka dalam mode klien (?client=1)
+    if (params.get('client') === '1' && box) {
+      box.style.display = 'none';
+    }
+
+    // Isi awal tema dari parameter URL atau tema aktif bila ada
+    const temaAwal = params.get('tema') || window.currentThemeName || document.body.dataset.theme || '';
+    if (temaInput && temaAwal) temaInput.value = temaAwal;
+
+    function susunLink() {
+      const tema = (temaInput?.value || 'Floral Elegance').trim();
+      const tamu = (tamuInput?.value || 'Bapak & Ibu Tamu').trim();
+      return `${BASE_URL}?client=1&tema=${encodeURIComponent(tema)}&to=${encodeURIComponent(tamu)}`;
+    }
+
+    btnKirim?.addEventListener('click', () => {
+      const linkKlien = susunLink();
+      const waKlien = (waInput?.value || '').replace(/\D/g, '');
+      const tujuan = waKlien || KONTAK_BAGUS_JAYA;
+
+      const pesan =
+        `Halo, berikut link preview undangan digital dari Bagus Jaya (WA: ${KONTAK_BAGUS_JAYA}):\n` +
+        `${linkKlien}\n\n` +
+        `Silakan cek tema dan penulisan nama tamunya.`;
+
+      if (hasilEl) hasilEl.textContent = linkKlien;
+      window.open(`https://wa.me/${tujuan}?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener,noreferrer');
+    });
+
+    btnSalin?.addEventListener('click', async () => {
+      const linkKlien = susunLink();
+      if (hasilEl) hasilEl.textContent = linkKlien;
+      try {
+        await navigator.clipboard.writeText(linkKlien);
+        btnSalin.textContent = 'Tersalin';
+        setTimeout(() => { btnSalin.textContent = 'Salin Link'; }, 1500);
+      } catch (_) {
+        prompt('Salin link klien manual:', linkKlien);
+      }
+    });
+  })();
+</script>
 </body>
 </html>

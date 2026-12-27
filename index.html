@@ -1061,5 +1061,111 @@
     }, true);
   })();
 </script>
+<script>
+  (() => {
+    const WA_NUMBER = '6282258864449';
+
+    function getTemaAktif() {
+      return (
+        window.currentThemeName ||
+        document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+        document.body.dataset.theme ||
+        'Default'
+      );
+    }
+
+    function buildWaUrl() {
+      const tema = getTemaAktif();
+      const halaman = window.location.href;
+      const pesan =
+        `Halo Bagus Jaya, saya mau pesan undangan digital.\n` +
+        `Tema terpilih: ${tema}\n` +
+        `Link referensi: ${halaman}`;
+      return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pesan)}`;
+    }
+
+    const btn = document.createElement('a');
+    btn.id = 'waOrderFloatBtn';
+    btn.href = buildWaUrl();
+    btn.target = '_blank';
+    btn.rel = 'noopener noreferrer';
+    btn.textContent = 'Pesan via WA';
+
+    Object.assign(btn.style, {
+      position: 'fixed',
+      right: '18px',
+      bottom: '18px',
+      zIndex: '9999',
+      background: '#16a34a',
+      color: '#ffffff',
+      padding: '12px 18px',
+      borderRadius: '999px',
+      fontWeight: '600',
+      fontSize: '14px',
+      textDecoration: 'none',
+      boxShadow: '0 8px 20px rgba(0, 0, 0, 0.22)'
+    });
+
+    btn.addEventListener('click', () => {
+      btn.href = buildWaUrl();
+    });
+
+    document.body.appendChild(btn);
+  })();
+</script>
+  <script>
+  (() => {
+    const WA_NUMBER = '6282258864449';
+
+    function getTemaAktif() {
+      return (
+        window.currentThemeName ||
+        document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+        document.body.dataset.theme ||
+        'Default'
+      );
+    }
+
+    function buildWaUrl() {
+      const tema = getTemaAktif();
+      const halaman = window.location.href;
+      const pesan =
+        `Halo Bagus Jaya, saya mau pesan undangan digital.\n` +
+        `Tema terpilih: ${tema}\n` +
+        `Link referensi: ${halaman}`;
+      return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(pesan)}`;
+    }
+
+    const btn = document.createElement('a');
+    btn.id = 'waOrderFloatBtn';
+    btn.href = buildWaUrl();
+    btn.target = '_blank';
+    btn.rel = 'noopener noreferrer';
+    btn.textContent = 'Pesan via WA';
+
+    Object.assign(btn.style, {
+      position: 'fixed',
+      right: '18px',
+      bottom: '18px',
+      zIndex: '9999',
+      background: '#16a34a',
+      color: '#ffffff',
+      padding: '12px 18px',
+      borderRadius: '999px',
+      fontWeight: '600',
+      fontSize: '14px',
+      textDecoration: 'none',
+      boxShadow: '0 8px 20px rgba(0, 0, 0, 0.22)'
+    });
+
+    btn.addEventListener('click', () => {
+      btn.href = buildWaUrl();
+    });
+
+    document.body.appendChild(btn);
+  })();
+</script>
+</body>
+</body>
 </body>
 </html>

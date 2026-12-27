@@ -1,0 +1,52 @@
+const SHEET_NAME = 'RSVP';
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+    const rows = sheet.getDataRange().getValues();
+    const headers = rows.shift() || [];
+
+    const data = rows.map(row => {
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = row[i]);
+      return obj;
+    });
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'ok', data }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+
+    const payload = e.postData && e.postData.contents
+      ? JSON.parse(e.postData.contents)
+      : e.parameter;
+
+    sheet.appendRow([
+      new Date(),
+      payload.nama || '',
+      payload.kehadiran || 'Hadir',
+      Number(payload.jumlah || 1),
+      payload.ucapan || '',
+      payload.tema || ''
+    ]);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'ok', message: 'Tersimpan' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}

@@ -953,6 +953,26 @@
       }
     });
   })();
+    async function muatUcapanRSVP(scriptUrl, targetId = 'daftarUcapan') {
+  const el = document.getElementById(targetId);
+  if (!el || !scriptUrl || scriptUrl.includes('TEMPEL_URL')) return;
+
+  try {
+    const res = await fetch(scriptUrl);
+    const json = await res.json();
+    if (json.status !== 'ok' || !Array.isArray(json.data)) return;
+
+    const items = json.data.slice().reverse().slice(0, 20);
+    el.innerHTML = items.map(row => {
+      const nama = String(row['Nama Tamu'] || '').replace(/</g, '&lt;');
+      const hadir = String(row['Kehadiran'] || '');
+      const ucapan = String(row['Ucapan'] || '').replace(/</g, '&lt;');
+      return `<div class="rsvp-item"><strong>${nama}</strong> <span>(${hadir})</span><p>${ucapan}</p></div>`;
+    }).join('');
+  } catch (err) {
+    console.warn('Gagal memuat ucapan:', err);
+  }
+}
 </script>
 </body>
 </body>

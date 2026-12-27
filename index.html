@@ -973,7 +973,21 @@
     console.warn('Gagal memuat ucapan:', err);
   }
 }
+    (() => {
+  const params = new URLSearchParams(window.location.search);
+  const namaTamu = params.get('to');
+  if (!namaTamu) return;
+
+  // Sesuaikan selector/ID elemen sapaan tamu di cover undangan Anda
+  const target =
+    document.getElementById('namaTamuCover') ||
+    document.querySelector('[data-guest-name]');
+
+  if (target) {
+    target.textContent = namaTamu.trim();
+  }
+})();
 </script>
 </body>
-</body>
+
 </html>

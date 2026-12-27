@@ -1121,6 +1121,38 @@
 >
   Pesan Undangan (WA)
 </a>
-</body>
+<script>
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const isClientView = params.get('client') === '1' || params.get('mode') === 'guest';
+    const temaParam = params.get('tema');
+    const namaTamu = params.get('to');
+
+    if (namaTamu) {
+      const target =
+        document.getElementById('namaTamuCover') ||
+        document.querySelector('[data-guest-name]');
+      if (target) target.textContent = namaTamu.trim();
+    }
+
+    if (temaParam) {
+      document.body.dataset.theme = temaParam;
+      window.currentThemeName = temaParam;
+    }
+
+    if (isClientView) {
+      const style = document.createElement('style');
+      style.textContent = `
+        [data-editor-only],
+        .editor-panel,
+        .toolbar-editor,
+        #waOrderFloatBtn {
+          display: none !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  })();
+</script>
 </body>
 </html>

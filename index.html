@@ -1711,77 +1711,199 @@
       }).join('');
     }
 
-    applyPhotosToPreview(photos);
+    <script>
+(() => {
+  const STORAGE_KEY_PREFIX = 'bj_editor_photos_v1_';
+  const MAX_PHOTOS = 6;
+
+  const params = new URLSearchParams(window.location.search);
+  const isReadOnly =
+    params.get('client') === '1' ||
+    params.get('view') === 'buyer' ||
+    params.get('mode') === 'buyer' ||
+    params.get('mode') === 'guest';
+
+  function getThemeKey() {
+    return (
+      params.get('tema') ||
+      window.currentThemeName ||
+      document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+      document.body.dataset.theme ||
+      'Default'
+    ).trim();
   }
 
-  function readFiles(fileList) {
-    const files = Array.from(fileList || []).slice(0, MAX_PHOTOS);
-    return Promise.all(
-      files.map(
-        (file) =>
-          new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ''));
-            reader.onerror = () => resolve('');
-            reader.readAsDataURL(file);
-          })
+  function loadPhotos(themeKey) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + themeKey) || '[]');
+      return Array.isArray(raw) ? raw.slice(0, MAX_PHOTOS) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function getPreviewRoots() {
+    return Array.from(
+      document.querySelectorAll(
+        '#previewModal, #livePreview, .preview-modal, .preview-panel, .live-preview, [id*="preview" i], [class*="preview" i]'
       )
-    );
+    ).filter((el) => el.id !== 'bjEditorPhotoBox' && !el.closest('#bjEditorPhotoBox'));
   }
 
-  function mountIntoEditor() {
-    if (isReadOnly) return;
-
-    const target = findEditorContainer();
-    const tpl = document.getElementById('bjEditorPhotoSlotTpl');
-    if (!target || !tpl) return;
-
-    let box = document.getElementById('bjEditorPhotoBox');
-    if (!box) {
-      box = tpl.content.firstElementChild.cloneNode(true);
-      target.appendChild(box);
-
-      const inputEl = box.querySelector('#bjEditorPhotoInput');
-      const urlsEl = box.querySelector('#bjEditorPhotoUrls');
-      const saveBtn = box.querySelector('#bjEditorSavePhotos');
-      const clearBtn = box.querySelector('#bjEditorClearPhotos');
-
-      saveBtn?.addEventListener('click', async () => {
-        const themeKey = getThemeKey();
-        const existing = loadPhotos(themeKey);
-
-        const uploaded = (await readFiles(inputEl?.files)).filter(Boolean);
-        const urlList = (urlsEl?.value || '')
-          .split('\n')
-          .map((s) => s.trim())
-          .filter((s) => /^https?:\/\//i.test(s));
-
-        const merged = (uploaded.length ? uploaded : urlList).slice(0, MAX_PHOTOS);
-        const finalPhotos = merged.length ? merged : existing;
-
-        if (savePhotos(themeKey, finalPhotos)) {
-          renderBox(box);
-          alert(`Foto tersimpan untuk tema: ${themeKey}`);
-        }
-      });
-
-      clearBtn?.addEventListener('click', () => {
-        const themeKey = getThemeKey();
-        localStorage.removeItem(STORAGE_KEY_PREFIX + themeKey);
-        if (inputEl) inputEl.value = '';
-        if (urlsEl) urlsEl.value = '';
-        renderBox(box);
-      });
-    } else if (box.parentElement !== target) {
-      target.appendChild(box);
+  function ensurePreviewGallery(root, photos) {
+    if (!root || !photos.length) return;
+    let strip = root.querySelector('#bjPreviewPhotoStrip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'bjPreviewPhotoStrip';
+      strip.style.cssText =
+        'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding:10px;border-top:1px solid rgba(0,0,0,.08);';
+      const bodyTarget = root.querySelector('.modal-body, .preview-body, main') || root;
+      bodyTarget.appendChild(strip);
     }
 
-    renderBox(box);
+    strip.innerHTML = photos
+      .map(
+        (src, i) =>
+          `<div style="aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f1f5f9;">
+             <img src="${src}" alt="Pratinjau foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">
+           </div>`
+      )
+      .join('');
+  }
+<script>
+(() => {
+  const STORAGE_KEY_PREFIX = 'bj_editor_photos_v1_';
+  const MAX_PHOTOS = 6;
+
+  const params = new URLSearchParams(window.location.search);
+  const isReadOnly =
+    params.get('client') === '1' ||
+    params.get('view') === 'buyer' ||
+    params.get('mode') === 'buyer' ||
+    params.get('mode') === 'guest';
+
+  function getThemeKey() {
+    return (
+      params.get('tema') ||
+      window.currentThemeName ||
+      document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+      document.body.dataset.theme ||
+      'Default'
+    ).trim();
   }
 
-  mountIntoEditor();
-  const observer = new MutationObserver(() => mountIntoEditor());
-  observer.observe(document.body, { childList: true, subtree: true });
+  function loadPhotos(themeKey) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + themeKey) || '[]');
+      return Array.isArray(raw) ? raw.slice(0, MAX_PHOTOS) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function getPreviewRoots() {
+    return Array.from(
+      document.querySelectorAll(
+        '#previewModal, #livePreview, .preview-modal, .preview-panel, .live-preview, [id*="preview" i], [class*="preview" i]'
+      )
+    ).filter((el) => el.id !== 'bjEditorPhotoBox' && !el.closest('#bjEditorPhotoBox'));
+  }
+
+  function ensurePreviewGallery(root, photos) {
+    if (!root || !photos.length) return;
+    let strip = root.querySelector('#bjPreviewPhotoStrip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'bjPreviewPhotoStrip';
+      strip.style.cssText =
+        'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding:10px;border-top:1px solid rgba(0,0,0,.08);';
+      const bodyTarget = root.querySelector('.modal-body, .preview-body, main') || root;
+      bodyTarget.appendChild(strip);
+    }
+
+    strip.innerHTML = photos
+      .map(
+        (src, i) =>
+          `<div style="aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f1f5f9;">
+             <img src="${src}" alt="Pratinjau foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">
+           </div>`
+      )
+      .join('');
+  }
+
+  function applyPhotosToPreview(photos) {
+    if (!photos.length) return;
+
+    // 1. Isi slot foto yang sudah ada di halaman / pratinjau
+    const slots = Array.from(
+      document.querySelectorAll(
+        '[data-bride-photo], [data-gallery-slot], .gallery-photo img, .bride-photo img, .couple-photo img, [class*="gallery" i] img, [class*="photo" i] img'
+      )
+    ).filter((el) => !el.closest('#bjEditorPhotoBox') && !el.closest('#bjPreviewPhotoStrip'));
+
+    slots.forEach((el, idx) => {
+      const src = photos[idx % photos.length];
+      if (el.tagName === 'IMG') {
+        el.src = src;
+        el.removeAttribute('srcset');
+      } else {
+        el.style.backgroundImage = `url("${src}")`;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+      }
+    });
+
+    // 2. Pastikan galeri pratinjau tetap muncul di area/modal pratinjau meski tema tidak punya slot khusus
+    const roots = getPreviewRoots();
+    const visibleRoot = roots.find((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 160 && r.height > 120 && s.display !== 'none' && s.visibility !== 'hidden';
+    });
+    if (visibleRoot) {
+      ensurePreviewGallery(visibleRoot, photos);
+    }
+
+    // 3. Jika pratinjau memakai <iframe> (srcdoc atau same-origin), sinkronkan juga ke dalamnya
+    document.querySelectorAll('iframe').forEach((frame) => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.body) return;
+        const imgs = doc.querySelectorAll('[data-gallery-slot], .gallery-photo img, .couple-photo img');
+        imgs.forEach((img, idx) => {
+          if (photos[idx] && img.tagName === 'IMG') img.src = photos[idx];
+        });
+      } catch (_) {
+        // Lewati jika cross-origin
+      }
+    });
+  }
+
+  function syncAll() {
+    const photos = loadPhotos(getThemeKey());
+    const gridEl = document.getElementById('bjEditorPhotoGrid');
+    const countEl = document.getElementById('bjEditorPhotoCount');
+
+    if (countEl) countEl.textContent = `${photos.length} / ${MAX_PHOTOS} foto`;
+    if (gridEl) {
+      gridEl.innerHTML = Array.from({ length: MAX_PHOTOS }, (_, i) => {
+        const src = photos[i];
+        if (src) {
+          return `<div style="aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;"><img src="${src}" alt="Foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;"></div>`;
+        }
+        return `<div style="aspect-ratio:1/1;border-radius:8px;border:1px dashed #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;">Foto ${i + 1}</div>`;
+      }).join('');
+    }
+
+    if (!isReadOnly || photos.length) {
+      applyPhotosToPreview(photos);
+    }
+  }
+
+  syncAll();
+  const obs = new MutationObserver(() => syncAll());
+  obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
 })();
 </script>
 </body>

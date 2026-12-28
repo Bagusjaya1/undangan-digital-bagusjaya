@@ -335,4 +335,309 @@
       </div>
       <div class="field">
         <label for="inpClientWa">No. WA Klien (628...)</label>
-        <input id="inpClientWa" type="text" placeholder="6281234567890
+        <input id="inpClientWa" type="text" placeholder="6281234567890" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-wa" id="btnSendClientWa" style="flex:1;">Kirim Link Klien ke WA</button>
+        <button type="button" class="btn" id="btnCopyClientLink">Salin Link</button>
+      </div>
+      <p id="clientLinkPreview" style="font-size:11px;color:var(--muted);word-break:break-all;margin:8px 0 0;"></p>
+    </aside>
+
+    <main>
+      <section class="panel" id="catalogSection" data-buyer-ok style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:16px;">Katalog 40 Tema</h2>
+          <span id="activeThemeBadge" style="font-size:12px;color:var(--accent);font-weight:700;">Tema: Floral Elegance</span>
+        </div>
+        <div class="catalog-grid" id="catalogGrid"></div>
+      </section>
+
+      <section class="preview-stage" id="previewStage">
+        <div class="ornament-layer" id="ornamentLayer">
+          <span class="ornament o1" data-orn>🌸</span>
+          <span class="ornament o2" data-orn>🍃</span>
+          <span class="ornament o3" data-orn>✨</span>
+          <span class="ornament o4" data-orn>🌸</span>
+        </div>
+
+        <article class="invitation-card">
+          <div class="guest-badge" id="guestGreeting">Kepada Yth. Bapak &amp; Ibu Tamu</div>
+          <div id="pvEventType" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);">Walimatul Ursy</div>
+          <h2 class="couple-title" id="pvCouple">Bagus &amp; Siti</h2>
+          <p id="pvParents" style="font-size:13px;color:var(--muted);margin:0 0 12px;">Putra Bpk. Ahmad &amp; Ibu Aminah • Putri Bpk. Budi &amp; Ibu Sari</p>
+          <p id="pvDate" style="font-size:14px;font-weight:700;margin:0 0 6px;">Senin, 11 Januari 2027 • 09:00 WIB</p>
+          <p id="pvVenue" style="font-size:13px;color:var(--muted);margin:0 0 14px;">Gedung Serbaguna Bagus Jaya, Jl. Merdeka No. 10, Lampung Tengah</p>
+
+          <div class="gallery-grid" id="pvGallery"></div>
+
+          <audio id="bgAudio" controls loop style="width:100%;margin-top:8px;"></audio>
+
+          <div class="rsvp-box">
+            <h3 style="margin:0 0 8px;font-size:14px;">Konfirmasi Kehadiran (RSVP)</h3>
+            <form id="rsvpForm" style="display:grid;gap:8px;">
+              <input type="text" id="rsvpName" placeholder="Nama Tamu" required style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+              <select id="rsvpStatus" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+                <option value="Hadir">Hadir</option>
+                <option value="Ragu-ragu">Ragu-ragu</option>
+                <option value="Tidak Hadir">Tidak Hadir</option>
+              </select>
+              <input type="text" id="rsvpNote" placeholder="Ucapan / doa" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;" />
+              <button type="submit" class="btn btn-primary">Kirim RSVP</button>
+              <div id="rsvpFeedback" style="font-size:12px;color:#0f766e;"></div>
+            </form>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <a class="wa-float" id="waOrderFloatBtn" href="https://wa.me/6285141106324" target="_blank" rel="noopener">
+    Pesan WA • 085141106324
+  </a>
+
+  <script>
+  (() => {
+    const BASE_URL = 'https://bagusjaya1.github.io/undangan-digital-bagusjaya/';
+    const WA_MAIN = '6285141106324';
+    const STORE_KEY = 'bj_undangan_v3';
+
+    const PALETTES = [
+      ['#fdf2f4', '#9b6f78'], ['#f0fdf4', '#15803d'], ['#eff6ff', '#1d4ed8'],
+      ['#fefce8', '#a16207'], ['#faf5ff', '#7e22ce'], ['#fff7ed', '#c2410c']
+    ];
+
+    const THEMES = Array.from({ length: 40 }, (_, i) => {
+      const names = [
+        'Floral Elegance', 'Rustic Kayu', 'Royal Gold', 'Garden Sage', 'Minimalist Ivory',
+        'Batik Jawa', 'Modern Navy', 'Rose Quartz', 'Emerald Leaf', 'Lavender Mist'
+      ];
+      const base = names[i % names.length];
+      const label = i < names.length ? base : `${base} ${Math.floor(i / names.length) + 1}`;
+      const [bg, accent] = PALETTES[i % PALETTES.length];
+      return { id: `theme-${i + 1}`, name: label, bg, accent };
+    });
+
+    const params = new URLSearchParams(location.search);
+    const mode = (params.get('mode') || '').toLowerCase();
+    const view = (params.get('view') || '').toLowerCase();
+    const isGuest = ['1', 'true'].includes((params.get('guest') || '').toLowerCase()) || mode === 'guest' || mode === 'tamu';
+    const isClient = ['1', 'true'].includes((params.get('client') || '').toLowerCase()) || mode === 'client';
+    const isBuyer = view === 'buyer' || mode === 'buyer';
+    const isLockedView = isGuest || isClient;
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (_) { return {}; }
+    }
+    const state = loadState();
+    state.photosByTheme = state.photosByTheme || {};
+    state.audioByTheme = state.audioByTheme || {};
+    state.gasUrl = state.gasUrl || '';
+
+    const initialTheme = THEMES.find((t) => t.name.toLowerCase() === (params.get('tema') || '').toLowerCase()) || THEMES[0];
+    let activeTheme = initialTheme;
+
+    function saveState() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
+      catch (_) { alert('Penyimpanan browser penuh. Gunakan URL foto/lagu atau kompres file.'); return false; }
+    }
+
+    function applyModeRules() {
+      if (isLockedView || isBuyer) {
+        document.querySelectorAll('[data-editor-only]').forEach((el) => el.classList.add('hidden-by-mode'));
+      }
+      if (isLockedView) {
+        const cat = document.getElementById('catalogSection');
+        const btnCat = document.getElementById('btnShowCatalog');
+        if (cat) cat.classList.add('hidden-by-mode');
+        if (btnCat) btnCat.classList.add('hidden-by-mode');
+      }
+    }
+
+    function setOrnamentStyle(kind) {
+      const layer = document.getElementById('ornamentLayer');
+      const icons = {
+        floral: ['🌸', '🍃', '🌿', '🌸'],
+        sparkle: ['✨', '⭐', '✦', '✨'],
+        hearts: ['💕', '🕊️', '🤍', '💕'],
+        none: ['', '', '', '']
+      }[kind] || ['🌸', '🍃', '✨', '🌸'];
+
+      layer.classList.toggle('paused', kind === 'none');
+      layer.querySelectorAll('[data-orn]').forEach((el, i) => {
+        el.textContent = icons[i] || '';
+      });
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = '';
+      THEMES.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'theme-card' + (t.id === activeTheme.id ? ' active' : '');
+        btn.innerHTML = `<div class="theme-swatch" style="background:linear-gradient(135deg,${t.bg},${t.accent});"></div><strong style="font-size:12px;">${t.name}</strong>`;
+        btn.addEventListener('click', () => {
+          activeTheme = t;
+          syncAll();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderGallery() {
+      const photos = state.photosByTheme[activeTheme.name] || [];
+      const pv = document.getElementById('pvGallery');
+      const thumbs = document.getElementById('editorPhotoThumbs');
+
+      pv.innerHTML = Array.from({ length: 6 }, (_, i) =>
+        photos[i]
+          ? `<img src="${photos[i]}" alt="Foto pengantin ${i + 1}" />`
+          : `<div class="gallery-slot">Foto ${i + 1}</div>`
+      ).join('');
+
+      if (thumbs) {
+        thumbs.innerHTML = photos.map((src, i) => `<img src="${src}" alt="Thumb ${i + 1}" />`).join('');
+      }
+    }
+
+    function buildClientLink() {
+      const nama = (document.getElementById('inpClientName')?.value || 'Bapak & Ibu Tamu').trim();
+      const paramMode = isBuyer ? 'view=buyer&' : 'client=1&';
+      return `${BASE_URL}?${paramMode}tema=${encodeURIComponent(activeTheme.name)}&to=${encodeURIComponent(nama)}`;
+    }
+
+    function syncAll() {
+      document.documentElement.style.setProperty('--accent', activeTheme.accent);
+      document.documentElement.style.setProperty('--accent-soft', activeTheme.bg);
+      document.getElementById('activeThemeBadge').textContent = `Tema: ${activeTheme.name}`;
+
+      const toParam = params.get('to') || document.getElementById('inpClientName')?.value || 'Bapak & Ibu Tamu';
+      document.getElementById('guestGreeting').textContent = `Kepada Yth. ${toParam}`;
+      document.getElementById('pvEventType').textContent = document.getElementById('inpEventType').value;
+      document.getElementById('pvCouple').textContent = document.getElementById('inpCouple').value;
+      document.getElementById('pvParents').textContent = document.getElementById('inpParents').value;
+      document.getElementById('pvDate').textContent = document.getElementById('inpDate').value;
+      document.getElementById('pvVenue').textContent = document.getElementById('inpVenue').value;
+
+      const audioSrc = state.audioByTheme[activeTheme.name] || document.getElementById('inpAudioUrl')?.value || '';
+      const audioEl = document.getElementById('bgAudio');
+      if (audioSrc && audioEl.src !== audioSrc) audioEl.src = audioSrc;
+
+      setOrnamentStyle(document.getElementById('selOrnament')?.value || 'floral');
+
+      const waMsg = encodeURIComponent(`Halo Bagus Jaya, saya ingin pesan undangan tema "${activeTheme.name}".`);
+      document.getElementById('headerWaBtn').href = `https://wa.me/${WA_MAIN}?text=${waMsg}`;
+      document.getElementById('waOrderFloatBtn').href = `https://wa.me/${WA_MAIN}?text=${waMsg}`;
+
+      const linkPreview = document.getElementById('clientLinkPreview');
+      if (linkPreview) linkPreview.textContent = buildClientLink();
+
+      renderCatalog();
+      renderGallery();
+      applyModeRules();
+    }
+
+    ['inpEventType', 'inpCouple', 'inpParents', 'inpDate', 'inpVenue', 'inpAudioUrl', 'selOrnament', 'inpClientName'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', syncAll);
+      document.getElementById(id)?.addEventListener('change', syncAll);
+    });
+
+    document.getElementById('inpGasUrl')?.addEventListener('input', (e) => {
+      state.gasUrl = e.target.value.trim();
+      saveState();
+    });
+
+    document.getElementById('btnSavePhotos')?.addEventListener('click', async () => {
+      const files = Array.from(document.getElementById('inpPhotoFiles').files || []).slice(0, 6);
+      const urls = document.getElementById('inpPhotoUrls').value.split('\n').map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s));
+      const uploaded = await Promise.all(files.map((f) => new Promise((res) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || ''));
+        r.onerror = () => res('');
+        r.readAsDataURL(f);
+      })));
+      const list = (uploaded.filter(Boolean).length ? uploaded.filter(Boolean) : urls).slice(0, 6);
+      state.photosByTheme[activeTheme.name] = list;
+      if (saveState()) renderGallery();
+    });
+
+    document.getElementById('btnClearPhotos')?.addEventListener('click', () => {
+      delete state.photosByTheme[activeTheme.name];
+      saveState();
+      renderGallery();
+    });
+
+    document.getElementById('inpAudioFile')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        state.audioByTheme[activeTheme.name] = String(r.result || '');
+        saveState();
+        syncAll();
+      };
+      r.readAsDataURL(f);
+    });
+
+    document.getElementById('btnToggleMusic')?.addEventListener('click', () => {
+      const a = document.getElementById('bgAudio');
+      if (!a.src) return alert('Pasang file/URL lagu terlebih dahulu di Editor Undangan.');
+      if (a.paused) { a.play().catch(() => {}); } else { a.pause(); }
+    });
+
+    document.getElementById('btnShowCatalog')?.addEventListener('click', () => {
+      document.getElementById('catalogSection').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('btnShowEditor')?.addEventListener('click', () => {
+      document.getElementById('editorPanel').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    document.getElementById('btnSendClientWa')?.addEventListener('click', () => {
+      const waClient = (document.getElementById('inpClientWa').value || '').replace(/\D/g, '') || WA_MAIN;
+      const link = buildClientLink();
+      const text = encodeURIComponent(`Halo, berikut link preview undangan dari Bagus Jaya (WA: ${WA_MAIN}):\n${link}`);
+      window.open(`https://wa.me/${waClient}?text=${text}`, '_blank', 'noopener');
+    });
+
+    document.getElementById('btnCopyClientLink')?.addEventListener('click', async () => {
+      const link = buildClientLink();
+      try { await navigator.clipboard.writeText(link); alert('Link klien tersalin.'); }
+      catch (_) { prompt('Salin link:', link); }
+    });
+
+    document.getElementById('btnOpenAppsScript')?.addEventListener('click', () => {
+      alert(
+        'Apps Script RSVP:\n' +
+        'function doPost(e){const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName("RSVP")||SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();const d=JSON.parse(e.postData.contents);sh.appendRow([new Date(),d.theme,d.name,d.status,d.note]);return ContentService.createTextOutput("OK");}'
+      );
+    });
+
+    document.getElementById('rsvpForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById('rsvpFeedback');
+      const payload = {
+        theme: activeTheme.name,
+        name: document.getElementById('rsvpName').value.trim(),
+        status: document.getElementById('rsvpStatus').value,
+        note: document.getElementById('rsvpNote').value.trim()
+      };
+      if (!state.gasUrl) {
+        fb.textContent = 'RSVP tercatat lokal (isi URL Google Apps Script di editor untuk kirim ke Sheets).';
+        return;
+      }
+      try {
+        await fetch(state.gasUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) });
+        fb.textContent = 'Terima kasih, RSVP terkirim ke Google Sheets.';
+        e.target.reset();
+      } catch (_) {
+        fb.textContent = 'Gagal mengirim RSVP. Periksa URL Web App.';
+      }
+    });
+
+    if (state.gasUrl) document.getElementById('inpGasUrl').value = state.gasUrl;
+    syncAll();
+  })();
+  </script>
+</body>
+</html>

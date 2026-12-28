@@ -1519,121 +1519,73 @@
     <div id="bjPreviewMedia" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;"></div>
   </div>
 </div>
-
 <script>
 (() => {
-  const q = new URLSearchParams(location.search);
-  const bar = document.getElementById('bjUploadBar');
-  if (!bar) return;
-
-  // Sembunyikan khusus mode pembeli/klien agar tamu tidak melihat panel upload
-  if (q.get('client') === '1' || q.get('view') === 'buyer' || q.get('mode') === 'buyer') {
-    bar.style.display = 'none';
-    return;
-  }
-
-  const bodyBox = document.getElementById('bjUploadBody');
-  const toggle = document.getElementById('bjUploadToggle');
-  toggle.onclick = () => {
-    const hidden = bodyBox.style.display === 'none';
-    bodyBox.style.display = hidden ? 'block' : 'none';
-    toggle.textContent = hidden ? 'Tutup' : 'Buka';
-  };
-
-  document.getElementById('bjTerapkanMedia').onclick = async () => {
-    const files = Array.from(document.getElementById('bjInputFoto').files || []).slice(0, 6);
-    const vidUrl = (document.getElementById('bjInputVideoUrl').value || '').trim();
-    const prev = document.getElementById('bjPreviewMedia');
-    prev.innerHTML = '';
-
-    const urls = await Promise.all(files.map(f => new Promise(res => {
-      const r = new FileReader();
-      r.onload = () => res(String(r.result || ''));
-      r.readAsDataURL(f);
-    })));
-
-    // Tempel foto ke slot galeri yang ada di halaman (jika ada), plus tampilkan thumbnail di panel
-    const targets = document.querySelectorAll('[data-gallery-slot], .gallery-photo img, .bride-photo img');
-    urls.forEach((src, i) => {
-      if (!src) return;
-      if (targets[i]) targets[i].src = src;
-      const img = document.createElement('img');
-      img.src = src;
-      img.style.cssText = 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;';
-      prev.appendChild(img);
-    });
-
-    if (vidUrl) {
-      const yt = vidUrl.match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{6,})/);
-      const box = document.getElementById('bjVideoWrap') || prev;
-      if (yt) {
-        box.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt[1]}" style="width:100%;height:180px;border:0;grid-column:1/-1;" allowfullscreen></iframe>`;
-      } else {
-        box.innerHTML = `<video src="${vidUrl}" controls playsinline style="width:100%;max-height:200px;grid-column:1/-1;"></video>`;
-      }
-    }
-  };
-})();
-</script>
-  <!-- Tempat Foto-Foto di Dalam Editor Undangan -->
-<template id="bjEditorPhotoSlotTpl">
-  <div id="bjEditorPhotoBox" style="margin-top:14px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#111827;font-family:system-ui,-apple-system,sans-serif;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-      <strong style="font-size:13px;">Foto-Foto Pengantin (Editor)</strong>
-      <span id="bjEditorPhotoCount" style="font-size:11px;color:#475569;">0 / 6 foto</span>
-    </div>
-
-    <input id="bjEditorPhotoInput" type="file" accept="image/*" multiple style="display:block;width:100%;font-size:12px;margin-bottom:8px;">
-
-    <textarea id="bjEditorPhotoUrls" rows="2" placeholder="Atau tempel URL foto (1 baris = 1 foto)" style="width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;margin-bottom:8px;"></textarea>
-
-    <div style="display:flex;gap:8px;margin-bottom:10px;">
-      <button id="bjEditorSavePhotos" type="button" style="flex:1;padding:8px 10px;border:0;border-radius:8px;background:#111827;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
-        Simpan Foto ke Tema
-      </button>
-      <button id="bjEditorClearPhotos" type="button" style="padding:8px 10px;border:1px solid #fca5a5;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;">
-        Hapus
-      </button>
-    </div>
-
-    <div id="bjEditorPhotoGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
-  </div>
-</template>
-
-<script>
-(() => {
-  const STORAGE_KEY_PREFIX = 'bj_editor_photos_v1_';
+  const STORAGE_PREFIX = 'bj_form_photos_v1_';
   const MAX_PHOTOS = 6;
 
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(location.search);
   const isReadOnly =
     params.get('client') === '1' ||
     params.get('view') === 'buyer' ||
     params.get('mode') === 'buyer' ||
     params.get('mode') === 'guest';
 
+  // Matikan widget mengambang lama agar tidak menumpuk di pojok
+  ['bjUploadBar', 'bjMediaGallerySection'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
+
+  if (isReadOnly) return;
+
   function getThemeKey() {
+    const labelText = Array.from(document.querySelectorAll('p, div, span'))
+      .map((el) => el.textContent || '')
+      .find((t) => /tema aktif\s*:/i.test(t));
+    const match = labelText && labelText.match(/tema aktif\s*:\s*([^\n]+)/i);
     return (
       params.get('tema') ||
+      (match && match[1]) ||
       window.currentThemeName ||
-      document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
       document.body.dataset.theme ||
       'Default'
     ).trim();
   }
 
-  function loadPhotos(themeKey) {
+  function findEditorFormColumn() {
+    // Cari kolom kiri tempat "Nama Mempelai / Tokoh Utama" & "Link Google Maps" berada
+    const mapsInput = Array.from(document.querySelectorAll('input, textarea, label')).find((el) =>
+      /link google maps/i.test(el.textContent || el.placeholder || el.name || '')
+    );
+    if (mapsInput) {
+      const form = mapsInput.closest('form');
+      if (form) return form;
+      return mapsInput.parentElement?.parentElement || mapsInput.parentElement;
+    }
+
+    const namaInput = document.querySelector('input[value*="Bagus"], input[placeholder*="Mempelai" i]');
+    if (namaInput) {
+      return namaInput.closest('form') || namaInput.parentElement?.parentElement;
+    }
+    return null;
+  }
+
+  function loadPhotos(key) {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + themeKey) || '[]');
-      return Array.isArray(raw) ? raw.slice(0, MAX_PHOTOS) : [];
+      const d = JSON.parse(localStorage.getItem(STORAGE_PREFIX + key) || '{}');
+      return {
+        photos: Array.isArray(d.photos) ? d.photos.slice(0, MAX_PHOTOS) : [],
+        videoUrl: d.videoUrl || ''
+      };
     } catch (_) {
-      return [];
+      return { photos: [], videoUrl: '' };
     }
   }
 
-  function savePhotos(themeKey, photos) {
+  function savePhotos(key, data) {
     try {
-      localStorage.setItem(STORAGE_KEY_PREFIX + themeKey, JSON.stringify(photos.slice(0, MAX_PHOTOS)));
+      localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
       return true;
     } catch (_) {
       alert('Ukuran foto terlalu besar untuk browser. Gunakan URL foto atau kompres gambar.');
@@ -1641,270 +1593,177 @@
     }
   }
 
-  function findEditorContainer() {
-    const selectors = [
-      '#editorPanel',
-      '#editorModal .modal-body',
-      '#editorDrawer',
-      '.editor-panel',
-      '.editor-sidebar',
-      '.editor-form',
-      '[data-editor-panel]',
-      '[id*="editor" i]:not(script):not(style)'
-    ];
+  function toYoutubeEmbed(url) {
+    const m = (url || '').match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{6,})/);
+    return m ? `https://www.youtube.com/embed/${m[1]}` : '';
+  }
 
-    for (const sel of selectors) {
-      const els = Array.from(document.querySelectorAll(sel));
-      const visible = els.find((el) => {
-        if (el.id === 'bjEditorPhotoBox') return false;
-        const rect = el.getBoundingClientRect();
-        const style = getComputedStyle(el);
+  function applyToPreview(data) {
+    const { photos, videoUrl } = data;
+    const previewRoot =
+      document.querySelector('[class*="preview" i], [id*="preview" i], .lg\\:col-span-7, .col-md-7') ||
+      document.body;
+
+    // 1. Timpa <img> yang ada di area pratinjau (kecuali logo/ikon kecil)
+    if (photos.length) {
+      const imgs = Array.from(previewRoot.querySelectorAll('img')).filter((img) => {
+        if (img.closest('#bjInlineMediaCard')) return false;
+        const r = img.getBoundingClientRect();
+        return r.width >= 90 || img.dataset.bjSlot === '1';
+      });
+      imgs.forEach((img, i) => {
+        img.src = photos[i % photos.length];
+        img.removeAttribute('srcset');
+        img.dataset.bjSlot = '1';
+      });
+    }
+
+    // 2. Buat / perbarui blok Galeri & Video di dalam kartu pratinjau kanan
+    let card = document.getElementById('bjPreviewMediaBlock');
+    if (!photos.length && !videoUrl) {
+      if (card) card.remove();
+      return;
+    }
+
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'bjPreviewMediaBlock';
+      card.style.cssText =
+        'margin-top:16px;padding:12px;border-radius:12px;background:#fff;border:1px solid #e5e7eb;';
+      // Cari kartu putih utama di sisi kanan
+      const rightCard = Array.from(document.querySelectorAll('div')).find((el) => {
+        const t = el.textContent || '';
+        const r = el.getBoundingClientRect();
         return (
-          rect.width > 180 &&
-          rect.height > 120 &&
-          style.display !== 'none' &&
-          style.visibility !== 'hidden'
+          r.left > window.innerWidth * 0.45 &&
+          r.width > 260 &&
+          /walimatul ursy|waktu & tempat/i.test(t) &&
+          el.children.length <= 8
         );
       });
-      if (visible) return visible;
+      (rightCard || previewRoot).appendChild(card);
     }
-    return null;
+
+    const photoHtml = photos.length
+      ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:${videoUrl ? '10px' : '0'};">
+           ${photos
+             .map(
+               (src, i) =>
+                 `<div style="aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f1f5f9;">
+                    <img src="\${src}" alt="Foto pengantin \${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">
+                  </div>`
+             )
+             .join('')}
+         </div>`
+      : '';
+
+    const yt = toYoutubeEmbed(videoUrl);
+    const videoHtml = videoUrl
+      ? yt
+        ? `<div style="aspect-ratio:16/9;border-radius:8px;overflow:hidden;"><iframe src="${yt}" style="width:100%;height:100%;border:0;" allowfullscreen></iframe></div>`
+        : `<video src="${videoUrl}" controls playsinline style="width:100%;border-radius:8px;max-height:240px;"></video>`
+      : '';
+
+    card.innerHTML =
+      `<div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:8px;">Galeri Foto & Video Pengantin</div>` +
+      photoHtml +
+      videoHtml;
   }
 
-  function applyPhotosToPreview(photos) {
-    const slots = document.querySelectorAll(
-      '[data-bride-photo], [data-gallery-slot], .gallery-photo img, .bride-photo img, .couple-photo img'
+  function readFiles(files) {
+    return Promise.all(
+      Array.from(files || [])
+        .slice(0, MAX_PHOTOS)
+        .map(
+          (f) =>
+            new Promise((res) => {
+              const r = new FileReader();
+              r.onload = () => res(String(r.result || ''));
+              r.onerror = () => res('');
+              r.readAsDataURL(f);
+            })
+        )
     );
-    slots.forEach((el, idx) => {
-      const src = photos[idx];
-      if (!src) return;
-      if (el.tagName === 'IMG') {
-        el.src = src;
-      } else {
-        el.style.backgroundImage = `url("${src}")`;
-        el.style.backgroundSize = 'cover';
-        el.style.backgroundPosition = 'center';
-      }
-    });
   }
 
-  function renderBox(box) {
-    const themeKey = getThemeKey();
-    const photos = loadPhotos(themeKey);
+  function mountInsideForm() {
+    const host = findEditorFormColumn();
+    if (!host) return;
 
-    const countEl = box.querySelector('#bjEditorPhotoCount');
-    const urlsEl = box.querySelector('#bjEditorPhotoUrls');
-    const gridEl = box.querySelector('#bjEditorPhotoGrid');
+    let box = document.getElementById('bjInlineMediaCard');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'bjInlineMediaCard';
+      box.style.cssText =
+        'margin-top:16px;padding:14px;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb;';
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <label style="font-size:13px;font-weight:700;color:#111827;margin:0;">Foto & Video Pengantin</label>
+          <span id="bjInlineCount" style="font-size:11px;color:#6b7280;">0 / ${MAX_PHOTOS} foto</span>
+        </div>
 
-    if (countEl) countEl.textContent = `${photos.length} / ${MAX_PHOTOS} foto`;
-    if (urlsEl && document.activeElement !== urlsEl) {
-      urlsEl.value = photos.filter((p) => /^https?:\/\//i.test(p)).join('\n');
-    }
+        <input id="bjInlinePhotoFiles" type="file" accept="image/*" multiple style="display:block;width:100%;font-size:12px;margin-bottom:8px;">
 
-    if (gridEl) {
-      gridEl.innerHTML = Array.from({ length: MAX_PHOTOS }, (_, i) => {
-        const src = photos[i];
-        if (src) {
-          return `<div style="aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;"><img src="${src}" alt="Foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;"></div>`;
+        <textarea id="bjInlinePhotoUrls" rows="2" placeholder="Atau URL foto (1 baris = 1 foto)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:12px;margin-bottom:8px;background:#fff;"></textarea>
+
+        <input id="bjInlineVideoUrl" type="url" placeholder="Link Video YouTube / MP4 (opsional)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:12px;margin-bottom:10px;background:#fff;">
+
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button id="bjInlineSaveBtn" type="button" style="flex:1;padding:9px 12px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
+            Terapkan ke Pratinjau
+          </button>
+          <button id="bjInlineResetBtn" type="button" style="padding:9px 12px;border:1px solid #fca5a5;border-radius:8px;background:#fff;color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;">
+            Hapus
+          </button>
+        </div>
+
+        <div id="bjInlineThumbs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+      `;
+      host.appendChild(box);
+
+      const fileEl = box.querySelector('#bjInlinePhotoFiles');
+      const urlEl = box.querySelector('#bjInlinePhotoUrls');
+      const vidEl = box.querySelector('#bjInlineVideoUrl');
+      const saveBtn = box.querySelector('#bjInlineSaveBtn');
+      const resetBtn = box.querySelector('#bjInlineResetBtn');
+
+      saveBtn.addEventListener('click', async () => {
+        const key = getThemeKey();
+        const current = loadPhotos(key);
+        const uploaded = (await readFiles(fileEl.files)).filter(Boolean);
+        const urlList = (urlEl.value || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter((s) => /^https?:\/\//i.test(s));
+
+        const photos = (uploaded.length ? uploaded : urlList).slice(0, MAX_PHOTOS);
+        const videoUrl = (vidEl.value || '').trim();
+        const next = {
+          photos: photos.length ? photos : current.photos,
+          videoUrl: videoUrl || current.videoUrl
+        };
+
+        if (savePhotos(key, next)) {
+          refreshUI(next);
+          applyToPreview(next);
         }
-        return `<div style="aspect-ratio:1/1;border-radius:8px;border:1px dashed #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;">Foto ${i + 1}</div>`;
-      }).join('');
+      });
+
+      resetBtn.addEventListener('click', () => {
+        const key = getThemeKey();
+        localStorage.removeItem(STORAGE_PREFIX + key);
+        fileEl.value = '';
+        urlEl.value = '';
+        vidEl.value = '';
+        const empty = { photos: [], videoUrl: '' };
+        refreshUI(empty);
+        applyToPreview(empty);
+      });
+    } else if (box.parentElement !== host) {
+      host.appendChild(box);
     }
 
-    <script>
-(() => {
-  const STORAGE_KEY_PREFIX = 'bj_editor_photos_v1_';
-  const MAX_PHOTOS = 6;
-
-  const params = new URLSearchParams(window.location.search);
-  const isReadOnly =
-    params.get('client') === '1' ||
-    params.get('view') === 'buyer' ||
-    params.get('mode') === 'buyer' ||
-    params.get('mode') === 'guest';
-
-  function getThemeKey() {
-    return (
-      params.get('tema') ||
-      window.currentThemeName ||
-      document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
-      document.body.dataset.theme ||
-      'Default'
-    ).trim();
-  }
-
-  function loadPhotos(themeKey) {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + themeKey) || '[]');
-      return Array.isArray(raw) ? raw.slice(0, MAX_PHOTOS) : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function getPreviewRoots() {
-    return Array.from(
-      document.querySelectorAll(
-        '#previewModal, #livePreview, .preview-modal, .preview-panel, .live-preview, [id*="preview" i], [class*="preview" i]'
-      )
-    ).filter((el) => el.id !== 'bjEditorPhotoBox' && !el.closest('#bjEditorPhotoBox'));
-  }
-
-  function ensurePreviewGallery(root, photos) {
-    if (!root || !photos.length) return;
-    let strip = root.querySelector('#bjPreviewPhotoStrip');
-    if (!strip) {
-      strip = document.createElement('div');
-      strip.id = 'bjPreviewPhotoStrip';
-      strip.style.cssText =
-        'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding:10px;border-top:1px solid rgba(0,0,0,.08);';
-      const bodyTarget = root.querySelector('.modal-body, .preview-body, main') || root;
-      bodyTarget.appendChild(strip);
-    }
-
-    strip.innerHTML = photos
-      .map(
-        (src, i) =>
-          `<div style="aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f1f5f9;">
-             <img src="${src}" alt="Pratinjau foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">
-           </div>`
-      )
-      .join('');
-  }
-<script>
-(() => {
-  const STORAGE_KEY_PREFIX = 'bj_editor_photos_v1_';
-  const MAX_PHOTOS = 6;
-
-  const params = new URLSearchParams(window.location.search);
-  const isReadOnly =
-    params.get('client') === '1' ||
-    params.get('view') === 'buyer' ||
-    params.get('mode') === 'buyer' ||
-    params.get('mode') === 'guest';
-
-  function getThemeKey() {
-    return (
-      params.get('tema') ||
-      window.currentThemeName ||
-      document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
-      document.body.dataset.theme ||
-      'Default'
-    ).trim();
-  }
-
-  function loadPhotos(themeKey) {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PREFIX + themeKey) || '[]');
-      return Array.isArray(raw) ? raw.slice(0, MAX_PHOTOS) : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function getPreviewRoots() {
-    return Array.from(
-      document.querySelectorAll(
-        '#previewModal, #livePreview, .preview-modal, .preview-panel, .live-preview, [id*="preview" i], [class*="preview" i]'
-      )
-    ).filter((el) => el.id !== 'bjEditorPhotoBox' && !el.closest('#bjEditorPhotoBox'));
-  }
-
-  function ensurePreviewGallery(root, photos) {
-    if (!root || !photos.length) return;
-    let strip = root.querySelector('#bjPreviewPhotoStrip');
-    if (!strip) {
-      strip = document.createElement('div');
-      strip.id = 'bjPreviewPhotoStrip';
-      strip.style.cssText =
-        'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding:10px;border-top:1px solid rgba(0,0,0,.08);';
-      const bodyTarget = root.querySelector('.modal-body, .preview-body, main') || root;
-      bodyTarget.appendChild(strip);
-    }
-
-    strip.innerHTML = photos
-      .map(
-        (src, i) =>
-          `<div style="aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f1f5f9;">
-             <img src="${src}" alt="Pratinjau foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">
-           </div>`
-      )
-      .join('');
-  }
-
-  function applyPhotosToPreview(photos) {
-    if (!photos.length) return;
-
-    // 1. Isi slot foto yang sudah ada di halaman / pratinjau
-    const slots = Array.from(
-      document.querySelectorAll(
-        '[data-bride-photo], [data-gallery-slot], .gallery-photo img, .bride-photo img, .couple-photo img, [class*="gallery" i] img, [class*="photo" i] img'
-      )
-    ).filter((el) => !el.closest('#bjEditorPhotoBox') && !el.closest('#bjPreviewPhotoStrip'));
-
-    slots.forEach((el, idx) => {
-      const src = photos[idx % photos.length];
-      if (el.tagName === 'IMG') {
-        el.src = src;
-        el.removeAttribute('srcset');
-      } else {
-        el.style.backgroundImage = `url("${src}")`;
-        el.style.backgroundSize = 'cover';
-        el.style.backgroundPosition = 'center';
-      }
-    });
-
-    // 2. Pastikan galeri pratinjau tetap muncul di area/modal pratinjau meski tema tidak punya slot khusus
-    const roots = getPreviewRoots();
-    const visibleRoot = roots.find((el) => {
-      const r = el.getBoundingClientRect();
-      const s = getComputedStyle(el);
-      return r.width > 160 && r.height > 120 && s.display !== 'none' && s.visibility !== 'hidden';
-    });
-    if (visibleRoot) {
-      ensurePreviewGallery(visibleRoot, photos);
-    }
-
-    // 3. Jika pratinjau memakai <iframe> (srcdoc atau same-origin), sinkronkan juga ke dalamnya
-    document.querySelectorAll('iframe').forEach((frame) => {
-      try {
-        const doc = frame.contentDocument;
-        if (!doc || !doc.body) return;
-        const imgs = doc.querySelectorAll('[data-gallery-slot], .gallery-photo img, .couple-photo img');
-        imgs.forEach((img, idx) => {
-          if (photos[idx] && img.tagName === 'IMG') img.src = photos[idx];
-        });
-      } catch (_) {
-        // Lewati jika cross-origin
-      }
-    });
-  }
-
-  function syncAll() {
-    const photos = loadPhotos(getThemeKey());
-    const gridEl = document.getElementById('bjEditorPhotoGrid');
-    const countEl = document.getElementById('bjEditorPhotoCount');
-
-    if (countEl) countEl.textContent = `${photos.length} / ${MAX_PHOTOS} foto`;
-    if (gridEl) {
-      gridEl.innerHTML = Array.from({ length: MAX_PHOTOS }, (_, i) => {
-        const src = photos[i];
-        if (src) {
-          return `<div style="aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;"><img src="${src}" alt="Foto ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;"></div>`;
-        }
-        return `<div style="aspect-ratio:1/1;border-radius:8px;border:1px dashed #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;">Foto ${i + 1}</div>`;
-      }).join('');
-    }
-
-    if (!isReadOnly || photos.length) {
-      applyPhotosToPreview(photos);
-    }
-  }
-
-  syncAll();
-  const obs = new MutationObserver(() => syncAll());
-  obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-})();
-</script>
+    const data = loadPhotos(getThemeKey());
+    refreshUI(
 </body>
 </html>

@@ -1236,5 +1236,56 @@
     });
   })();
 </script>
+<script>
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const isBuyerView =
+      params.get('view') === 'buyer' ||
+      params.get('mode') === 'buyer' ||
+      params.get('client') === '1';
+
+    if (!isBuyerView) return;
+
+    const style = document.createElement('style');
+    style.id = 'buyerViewHideEditStyle';
+    style.textContent = `
+      [data-editor-only],
+      .editor-panel,
+      .toolbar-editor,
+      #bagusjayaLinkGenerator,
+      button[onclick*="editor" i],
+      button[onclick*="sheets" i],
+      a[href*="editor" i] {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Sembunyikan tombol/tab yang teksnya Editor, Live Preview, Koneksi Google Sheets, atau Kode Apps Script
+    const hideKeywords = [
+      'editor',
+      'live preview',
+      'koneksi google sheets',
+      'kode google apps script',
+      'buka editor'
+    ];
+
+    const hideEditControls = () => {
+      const candidates = document.querySelectorAll('button, a, [role="button"], [role="tab"]');
+      candidates.forEach((el) => {
+        if (el.id === 'waOrderFloatBtn') return;
+        const text = (el.textContent || '').trim().toLowerCase();
+        if (hideKeywords.some((kw) => text.includes(kw))) {
+          el.style.setProperty('display', 'none', 'important');
+        }
+      });
+    };
+
+    hideEditControls();
+    const observer = new MutationObserver(hideEditControls);
+    observer.observe(document.body, { childList: true, subtree: true });
+  })();
+</script>
+</body>
 </body>
 </html>

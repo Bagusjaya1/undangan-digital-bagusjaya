@@ -1505,6 +1505,76 @@
     window.addEventListener('popstate', render);
   })();
 </script>
+  <div id="bjUploadBar" style="position:fixed;left:12px;bottom:12px;z-index:999998;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.15);font-family:system-ui,sans-serif;max-width:340px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+    <strong style="font-size:12px;">Upload Foto & Video Pengantin</strong>
+    <button id="bjUploadToggle" type="button" style="font-size:11px;padding:2px 8px;cursor:pointer;">Tutup</button>
+  </div>
+  <div id="bjUploadBody">
+    <input id="bjInputFoto" type="file" accept="image/*" multiple style="display:block;width:100%;font-size:11px;margin-bottom:6px;">
+    <input id="bjInputVideoUrl" type="url" placeholder="Link YouTube / MP4 (opsional)" style="display:block;width:100%;box-sizing:border-box;padding:6px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:6px;">
+    <button id="bjTerapkanMedia" type="button" style="width:100%;padding:7px;background:#111827;color:#fff;border:0;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+      Pasang ke Tema Aktif
+    </button>
+    <div id="bjPreviewMedia" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const bar = document.getElementById('bjUploadBar');
+  if (!bar) return;
+
+  // Sembunyikan khusus mode pembeli/klien agar tamu tidak melihat panel upload
+  if (q.get('client') === '1' || q.get('view') === 'buyer' || q.get('mode') === 'buyer') {
+    bar.style.display = 'none';
+    return;
+  }
+
+  const bodyBox = document.getElementById('bjUploadBody');
+  const toggle = document.getElementById('bjUploadToggle');
+  toggle.onclick = () => {
+    const hidden = bodyBox.style.display === 'none';
+    bodyBox.style.display = hidden ? 'block' : 'none';
+    toggle.textContent = hidden ? 'Tutup' : 'Buka';
+  };
+
+  document.getElementById('bjTerapkanMedia').onclick = async () => {
+    const files = Array.from(document.getElementById('bjInputFoto').files || []).slice(0, 6);
+    const vidUrl = (document.getElementById('bjInputVideoUrl').value || '').trim();
+    const prev = document.getElementById('bjPreviewMedia');
+    prev.innerHTML = '';
+
+    const urls = await Promise.all(files.map(f => new Promise(res => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result || ''));
+      r.readAsDataURL(f);
+    })));
+
+    // Tempel foto ke slot galeri yang ada di halaman (jika ada), plus tampilkan thumbnail di panel
+    const targets = document.querySelectorAll('[data-gallery-slot], .gallery-photo img, .bride-photo img');
+    urls.forEach((src, i) => {
+      if (!src) return;
+      if (targets[i]) targets[i].src = src;
+      const img = document.createElement('img');
+      img.src = src;
+      img.style.cssText = 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;';
+      prev.appendChild(img);
+    });
+
+    if (vidUrl) {
+      const yt = vidUrl.match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{6,})/);
+      const box = document.getElementById('bjVideoWrap') || prev;
+      if (yt) {
+        box.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt[1]}" style="width:100%;height:180px;border:0;grid-column:1/-1;" allowfullscreen></iframe>`;
+      } else {
+        box.innerHTML = `<video src="${vidUrl}" controls playsinline style="width:100%;max-height:200px;grid-column:1/-1;"></video>`;
+      }
+    }
+  };
+})();
+</script>
 </body>
 </body>
 </html>

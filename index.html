@@ -1286,6 +1286,225 @@
     observer.observe(document.body, { childList: true, subtree: true });
   })();
 </script>
+<!-- Galeri Pengantin & Video Universal (Semua Tema) -->
+<section id="bjMediaGallerySection" style="max-width:920px;margin:28px auto 96px;padding:20px;border:1px solid #e5e7eb;border-radius:16px;background:#ffffff;color:#111827;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.05);">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+    <div>
+      <h3 style="margin:0;font-size:18px;font-weight:700;">Galeri Pengantin & Video</h3>
+      <p id="bjMediaThemeLabel" style="margin:4px 0 0;font-size:12px;color:#6b7280;">Tema aktif: Default</p>
+    </div>
+    <button id="bjToggleMediaEditor" type="button" data-editor-only style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;color:#111827;font-size:12px;font-weight:600;cursor:pointer;">
+      Atur Foto & Video
+    </button>
+  </div>
+
+  <!-- Panel Input (otomatis tersembunyi di mode ?client=1 atau ?view=buyer) -->
+  <div id="bjMediaControls" data-editor-only style="display:none;padding:14px;margin-bottom:16px;border-radius:12px;background:#f8fafc;border:1px dashed #cbd5e1;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px;">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Upload Foto Pengantin (bisa banyak)</label>
+        <input id="bjPhotoFiles" type="file" accept="image/*" multiple style="width:100%;font-size:12px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">URL Foto (1 baris = 1 foto)</label>
+        <textarea id="bjPhotoUrls" rows="2" placeholder="https://.../foto1.jpg&#10;https://.../foto2.jpg" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;"></textarea>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px;">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Upload Video File (MP4/WebM)</label>
+        <input id="bjVideoFile" type="file" accept="video/*" style="width:100%;font-size:12px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Link Video (YouTube / MP4)</label>
+        <input id="bjVideoUrl" type="text" placeholder="https://youtu.be/... atau https://.../prewed.mp4" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="bjSaveMediaBtn" type="button" style="padding:9px 14px;border:0;border-radius:8px;background:#111827;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
+        Simpan ke Tema Ini
+      </button>
+      <button id="bjClearMediaBtn" type="button" style="padding:9px 14px;border:1px solid #fca5a5;border-radius:8px;background:#fff5f5;color:#b91c1c;font-size:12px;font-weight:600;cursor:pointer;">
+        Reset Media
+      </button>
+    </div>
+  </div>
+
+  <!-- Grid Galeri Foto Pengantin -->
+  <div id="bjPhotoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px;"></div>
+
+  <!-- Slot Video Pengantin -->
+  <div id="bjVideoWrap" style="border-radius:12px;overflow:hidden;background:#0f172a;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:13px;">
+    Belum ada video pengantin dipasang.
+  </div>
+</section>
+
+<script>
+  (() => {
+    const STORAGE_PREFIX = 'bj_media_theme_v1_';
+    const section = document.getElementById('bjMediaGallerySection');
+    const labelEl = document.getElementById('bjMediaThemeLabel');
+    const toggleBtn = document.getElementById('bjToggleMediaEditor');
+    const controlsEl = document.getElementById('bjMediaControls');
+    const photoFilesEl = document.getElementById('bjPhotoFiles');
+    const photoUrlsEl = document.getElementById('bjPhotoUrls');
+    const videoFileEl = document.getElementById('bjVideoFile');
+    const videoUrlEl = document.getElementById('bjVideoUrl');
+    const saveBtn = document.getElementById('bjSaveMediaBtn');
+    const clearBtn = document.getElementById('bjClearMediaBtn');
+    const photoGridEl = document.getElementById('bjPhotoGrid');
+    const videoWrapEl = document.getElementById('bjVideoWrap');
+
+    if (!section) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const isReadOnly =
+      params.get('client') === '1' ||
+      params.get('view') === 'buyer' ||
+      params.get('mode') === 'buyer' ||
+      params.get('mode') === 'guest';
+
+    function getActiveThemeKey() {
+      return (
+        params.get('tema') ||
+        window.currentThemeName ||
+        document.querySelector('[data-active-theme]')?.dataset.activeTheme ||
+        document.body.dataset.theme ||
+        'Default'
+      ).trim();
+    }
+
+    function loadMedia(themeKey) {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_PREFIX + themeKey) || '{}');
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveMedia(themeKey, data) {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + themeKey, JSON.stringify(data));
+      } catch (_) {
+        alert('Ukuran foto/video terlalu besar untuk penyimpanan browser. Gunakan URL foto/YouTube atau kompres file.');
+      }
+    }
+
+    function toYoutubeEmbed(url) {
+      const m = url.match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{6,})/);
+      return m ? `https://www.youtube.com/embed/${m[1]}` : '';
+    }
+
+    function render() {
+      const themeKey = getActiveThemeKey();
+      const data = loadMedia(themeKey);
+      const photos = Array.isArray(data.photos) ? data.photos : [];
+      const videoUrl = (data.videoUrl || '').trim();
+
+      if (labelEl) labelEl.textContent = `Tema aktif: ${themeKey}`;
+      if (photoUrlsEl && document.activeElement !== photoUrlsEl) {
+        photoUrlsEl.value = photos.filter((p) => /^https?:\/\//i.test(p)).join('\n');
+      }
+      if (videoUrlEl && document.activeElement !== videoUrlEl) {
+        videoUrlEl.value = /^https?:\/\//i.test(videoUrl) ? videoUrl : '';
+      }
+
+      // Render foto (maksimal 6 slot tampil rapi + placeholder kosong jika belum diisi)
+      const slots = Math.max(4, photos.length);
+      photoGridEl.innerHTML = Array.from({ length: slots }, (_, i) => {
+        const src = photos[i];
+        if (src) {
+          return `<div style="aspect-ratio:4/5;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;"><img src="${src}" alt="Foto pengantin ${i + 1}" style="width:100%;height:100%;object-fit:cover;display:block;"></div>`;
+        }
+        return `<div style="aspect-ratio:4/5;border-radius:10px;border:1px dashed #cbd5e1;background:#f9fafb;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12px;">Slot Foto ${i + 1}</div>`;
+      }).join('');
+
+      // Render video
+      const ytEmbed = toYoutubeEmbed(videoUrl);
+      if (ytEmbed) {
+        videoWrapEl.innerHTML = `<iframe src="${ytEmbed}" title="Video Pengantin" style="width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      } else if (videoUrl) {
+        videoWrapEl.innerHTML = `<video src="${videoUrl}" controls playsinline style="width:100%;height:100%;object-fit:cover;"></video>`;
+      } else {
+        videoWrapEl.innerHTML = 'Belum ada video pengantin dipasang.';
+      }
+
+      if (isReadOnly && controlsEl) {
+        controlsEl.style.display = 'none';
+      }
+    }
+
+    function readFilesAsDataUrls(fileList, maxCount = 6) {
+      const files = Array.from(fileList || []).slice(0, maxCount);
+      return Promise.all(
+        files.map(
+          (file) =>
+            new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => resolve('');
+              reader.readAsDataURL(file);
+            })
+        )
+      );
+    }
+
+    toggleBtn?.addEventListener('click', () => {
+      if (isReadOnly || !controlsEl) return;
+      controlsEl.style.display = controlsEl.style.display === 'none' ? 'block' : 'none';
+    });
+
+    saveBtn?.addEventListener('click', async () => {
+      const themeKey = getActiveThemeKey();
+      const current = loadMedia(themeKey);
+
+      const urlPhotos = (photoUrlsEl?.value || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const uploadedPhotos = (await readFilesAsDataUrls(photoFilesEl?.files, 6)).filter(Boolean);
+      const photos = uploadedPhotos.length ? uploadedPhotos : urlPhotos;
+
+      let videoUrl = (videoUrlEl?.value || '').trim();
+      if (videoFileEl?.files?.[0]) {
+        videoUrl = URL.createObjectURL(videoFileEl.files[0]);
+      }
+
+      saveMedia(themeKey, {
+        photos: photos.length ? photos : current.photos || [],
+        videoUrl: videoUrl || current.videoUrl || ''
+      });
+
+      render();
+      alert(`Galeri & video tersimpan untuk tema: ${themeKey}`);
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      const themeKey = getActiveThemeKey();
+      localStorage.removeItem(STORAGE_PREFIX + themeKey);
+      if (photoFilesEl) photoFilesEl.value = '';
+      if (videoFileEl) videoFileEl.value = '';
+      render();
+    });
+
+    // Jika halaman punya area preview/modal tema, pindahkan section ke dalamnya agar otomatis ikut di semua tema
+    const host =
+      document.querySelector('#previewModal .modal-body, #themePreview, .preview-container, main') ||
+      document.body;
+    if (host !== document.body && section.parentElement !== host) {
+      host.appendChild(section);
+    }
+
+    render();
+    const observer = new MutationObserver(() => render());
+    observer.observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('hashchange', render);
+    window.addEventListener('popstate', render);
+  })();
+</script>
 </body>
 </body>
 </html>

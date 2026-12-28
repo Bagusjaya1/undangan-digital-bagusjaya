@@ -469,7 +469,65 @@
       });
     }
 
-    function renderCatalog() {
+    function renderCatalog(let previewTheme = activeTheme;
+
+function renderPreviewOnly(themeObj) {
+  previewTheme = themeObj || activeTheme;
+  const stage = document.getElementById('previewStage');
+  if (!stage) return;
+
+  stage.style.setProperty('--accent', previewTheme.accent);
+  stage.style.setProperty('--accent-soft', previewTheme.bg);
+  stage.style.background = previewTheme.bg;
+
+  const badge = document.getElementById('activeThemeBadge');
+  if (badge) {
+    badge.textContent =
+      previewTheme.id === activeTheme.id
+        ? `Tema Aktif: ${previewTheme.name}`
+        : `Preview: ${previewTheme.name} (Aktif: ${activeTheme.name})`;
+  }
+
+  setOrnamentStyle(document.getElementById('selOrnament')?.value || 'floral');
+}
+
+function renderCatalog() {
+  const grid = document.getElementById('catalogGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  THEMES.forEach((t) => {
+    const card = document.createElement('div');
+    card.className = 'theme-card' + (t.id === activeTheme.id ? ' active' : '');
+    card.innerHTML = `
+      <div class="theme-swatch" style="background:linear-gradient(135deg,${t.bg},${t.accent});"></div>
+      <strong style="display:block;font-size:12px;margin-bottom:6px;">${t.name}</strong>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-preview-theme" style="padding:4px 8px;font-size:11px;flex:1;">Preview</button>
+        <button type="button" class="btn btn-primary btn-use-theme" style="padding:4px 8px;font-size:11px;flex:1;">Pakai</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-preview-theme')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      renderPreviewOnly(t);
+      document.getElementById('previewStage')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    card.querySelector('.btn-use-theme')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activeTheme = t;
+      previewTheme = t;
+      syncAll();
+    });
+
+    card.addEventListener('click', () => {
+      renderPreviewOnly(t);
+    });
+
+    grid.appendChild(card);
+  });
+}) {
       const grid = document.getElementById('catalogGrid');
       grid.innerHTML = '';
       THEMES.forEach((t) => {
